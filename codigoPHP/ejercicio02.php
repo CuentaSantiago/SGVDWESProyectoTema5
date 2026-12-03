@@ -1,37 +1,3 @@
-Ejercicio 2
-<?php
-    require_once '../config/configDBPDO.php';
-    $Valido=false;
-    $_SERVER['PHP_AUTH_USER']=null;
-    $_SERVER['PHP_AUTH_PW']=null;
-if (!isset($_SERVER['PHP_AUTH_USER']) || !isset($_SERVER['PHP_AUTH_PW'])) {
-    header('WWW-Authenticate: Basic realm="ProyectoTema5"');
-    header('HTTP/1.1 401 Unauthorized');
-    exit;
-}
-    try{
-        $miDB = new PDO(DSN,USERNAME,PASSWORD);
-        $sql = "SELECT * FROM T01_Usuario WHERE T01_CodUsuario = :usuario AND T01_Password = sha2(:contras, 256)";
-        $consulta = $miDB->prepare($sql);
-        $consulta->execute([
-            ':usuario' => $_SERVER['PHP_AUTH_USER'],
-            ':contras' => $_SERVER['PHP_AUTH_PW']
-        ]);
-        if ($consulta->rowCount() == 1) {
-            $Valido = true;
-        }
-    }catch(PDOException $miExceptionPDO){
-        echo 'Error: ' . $miExceptionPDO->getMessage() . ' con código de error: ' . $miExceptionPDO->getCode();
-    } finally {
-        unset($miDB);
-    }
-    if (!$Valido) {
-        header('WWW-Authenticate: Basic realm="Contenido restringido"');
-        header('HTTP/1.0 401 Unauthorized');
-        echo '<h1>Acceso denegado. Se requiere autenticación.</h1>';
-        exit;
-    }
-?>
 <!DOCTYPE html>
 <html lang="es">
     <!--
@@ -44,18 +10,45 @@ if (!isset($_SERVER['PHP_AUTH_USER']) || !isset($_SERVER['PHP_AUTH_PW'])) {
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="stylesheet" type="text/css" href="webroot/css/estilos.css">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-        <title>Ejercicio 1</title>
+        <title>Ejercicio 2</title>
     </head>
     <body>
-        <div>
-            <p>Bienvenido, <?php echo $descripcionUsuario; ?>.</p>
-            <p>Se ha identificado correctamente al usuario: <strong><?php echo $codigoUsuario; ?></strong></p>
-        </div>
-        <footer>
-            <p><time datetime="2026-09-14">2026-2027</time> IES LOS SAUCES. ©Todos los derechos reservados</p>
-            <p>Santiago González Vicente. 14/09/2026</p>
-            <a href="https://github.com/CuentaEducaSantiago/SGVDWESProyectoTema3" target="_blank" rel="noopener"><i class="fa fa-github" style="font-size:40px; margin-right: 15px;"></i></a>
-            <a href="../indexProyectoTema5.php"><i class="fa fa-home" style="font-size:40px; margin-right: 15px;"></i></a>
-        </footer>
+        <?php
+        if (!isset($_SERVER['PHP_AUTH_USER'])) {
+                try {
+                    $miDB = new PDO(DSN,USERNAME,PASSWORD);;
+                    $sqlSelect = <<<sql
+                        SELECT * FROM T01_Usuario
+                        WHERE T01_CodUsuario = :codUsuario and T01_Password = SHA2(:password,256)
+                        sql;
+                    $selectUsuarioContrasena = $miDB->prepare($sqlSelect);
+                    $selectUsuarioContrasena->execute([
+                        ':codUsuario' => $_SERVER['PHP_AUTH_USER'],
+                        ':password' => $_SERVER['PHP_AUTH_USER'] . $_SERVER['PHP_AUTH_PW']
+                    ]);
+                    if ($selectUsuarioContrasena->rowCount() != 1) {
+                        $inicioSesionOK = false;
+                    }
+                } catch (PDOException $miExceptionPDO) {
+                    echo "<h3 style='margin-top:0;'>Error en la base de datos.</h3>";
+                    echo "<p><b>Mensaje:</b> " . $miExceptionPDO->getMessage() . "</p>";
+                    echo "<p><b>Código:</b> " . $miExceptionPDO->getCode() . "</p>";
+                } finally {
+                    unset($miDB);
+                }
+            } else {
+                $inicioSesionOK = false;
+            }
+            if (!$inicioSesionOK) {
+                header('WWW-Authenticate: Basic Realm="Contenido restringido"');
+                header('HTTP/1.0 401 Unauthorized');
+                echo "Usuario no reconocido!";
+                exit;
+            } else {
+                echo 'Accesso Permitido <br />';
+                echo "Nombre de usuario: " . $_SERVER['PHP_AUTH_USER'] . "<br />";
+                echo "Contraseña: " . $_SERVER['PHP_AUTH_PW'] . "<br />";
+            }
+        ?>
     </body>
 </html>
